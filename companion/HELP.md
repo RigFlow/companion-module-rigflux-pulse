@@ -30,6 +30,7 @@ This module needs Companion 4.3 or later.
 - **Stage layout: switch**: puts a stage screen on another stage layout live, as ProPresenter's Screens menu does. Name the stage screen, or leave it empty to switch every stage screen. Pick the layout from the show's, or type its name.
 - **Tempo: tap**, **resync the beat**, **double** and **halve**: Pulse's beat clock, which drives beat LFOs and the beat light. Tap on each beat; resync puts the beat where you press, keeping the tempo.
 - **Tempo: set the BPM**: a number from 20 to 999, or a variable.
+- **Audio routing: set a crosspoint**: moves one source channel on one output of the audio matrix, on every layer with a matrix that a cue has playing — cut, or faded over the time you set. The level is in dB (−60 to +12) or `off`. The layer needs its matrix turned on in Pulse. It holds until that cue's layers come down, like a fade cue.
 
 ### Feedbacks
 

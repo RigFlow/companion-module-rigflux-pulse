@@ -1,4 +1,12 @@
-import { segment, planeClearPath, stageLayoutPath, tempoPath, BPM_RANGE } from './pulse.js'
+import {
+	segment,
+	planeClearPath,
+	stageLayoutPath,
+	tempoPath,
+	BPM_RANGE,
+	crosspointPath,
+	MAX_CHANNELS,
+} from './pulse.js'
 
 /**
  * A text field for a named item in the show (timer, prop, look, text layer).
@@ -58,6 +66,42 @@ export function UpdateActions(self, cueChoices, items = { lists: [] }, stageLayo
 			callback: async (action) => {
 				const cue = text(action.options.cue)
 				if (cue) await self.send('POST', `/cues/${segment(cue)}/go`)
+			},
+		},
+		crosspoint: {
+			name: 'Audio routing: set a crosspoint',
+			description:
+				'Moves one crosspoint of the audio matrix on every layer with a matrix that a cue has playing — a source channel on an output, cut or faded. The layer needs its matrix turned on in Pulse.',
+			options: [
+				cueField(cueChoices),
+				{ type: 'number', id: 'input', label: 'Source channel', default: 1, min: 1, max: MAX_CHANNELS },
+				{ type: 'number', id: 'output', label: 'Output', default: 1, min: 1, max: MAX_CHANNELS },
+				{
+					type: 'textinput',
+					id: 'level',
+					label: 'Level (dB, or off)',
+					default: '0',
+					useVariables: true,
+					tooltip: 'From -60 to +12 dB, or off for silence',
+				},
+				{
+					type: 'number',
+					id: 'seconds',
+					label: 'Fade time (seconds, 0 to cut)',
+					default: 0,
+					min: 0,
+					max: 600,
+					step: 0.1,
+				},
+			],
+			callback: async (action) => {
+				const { cue, input, output, level, seconds } = action.options
+				const path = crosspointPath(text(cue), input, output, text(level), seconds)
+				if (!path) {
+					self.log('warn', `“${text(level)}” on ${input} → ${output} isn’t a crosspoint move Pulse takes`)
+					return
+				}
+				await self.send('POST', path)
 			},
 		},
 		stage_message: {
