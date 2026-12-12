@@ -205,8 +205,45 @@ export function showItems(state) {
 		lists: lists.map((list, i) => ({ ...list, id: listIDs[i] })),
 		targetSets: sets.map((name, i) => ({ name, id: setIDs[i] })),
 		stageScreens: screens.map((screen, i) => ({ ...screen, id: screenIDs[i] })),
+		// An engine from before the beat clock (Pulse 62) sends no tempo.
+		hasTempo: state?.tempo != null,
 	}
 }
+
+/** The tempo commands the engine takes at `POST /tempo/{command}`. */
+export const TEMPO_COMMANDS = ['tap', 'resync', 'double', 'halve']
+
+/** The tempo range Pulse's beat clock takes. */
+export const BPM_RANGE = { min: 20, max: 999 }
+
+/**
+ * The route for a tempo command, or for a typed tempo; null for a BPM
+ * Pulse wouldn't take.
+ */
+export function tempoPath(command, bpm) {
+	if (command !== 'bpm') return TEMPO_COMMANDS.includes(command) ? `/tempo/${command}` : null
+	const value = Number(String(bpm ?? '').trim())
+	if (!Number.isFinite(value) || value < BPM_RANGE.min || value > BPM_RANGE.max) return null
+	return `/tempo/bpm/${Math.round(value * 10) / 10}`
+}
+
+/**
+ * How far into the current beat `now` is, from 0 on the beat to just
+ * under 1; null when the engine sent no beat clock. Worked out here from
+ * the engine's anchor, so the beat needs no traffic: the engine only
+ * pushes when the tempo or the beat's position changes.
+ * @param {{ bpm?: number, beatAt?: number } | undefined} tempo
+ */
+export function beatPhase(tempo, now = Date.now()) {
+	const bpm = Number(tempo?.bpm)
+	const beatAt = Number(tempo?.beatAt)
+	if (!(bpm > 0) || !Number.isFinite(beatAt) || beatAt <= 0) return null
+	const beats = (now - beatAt) / (60000 / bpm)
+	return beats - Math.floor(beats)
+}
+
+/** How long a button stays lit after each beat, as a share of the beat. */
+export const BEAT_FLASH = 0.25
 
 /**
  * One plane of one target set as the engine last reported it, or null —
@@ -269,6 +306,8 @@ export function variablesFromState(state) {
 		is_paused: state.isPaused === true,
 		live_cue_notes: state.liveCueNotes ?? '',
 		next_cue_notes: state.nextCueNotes ?? '',
+		tempo_bpm: state.tempo ? Number(state.tempo.bpm).toFixed(1) : '',
+		tempo_midi_clock: state.tempo?.midiClock ?? '',
 	}
 	const { timers, props, lists, targetSets, stageScreens } = showItems(state)
 	for (const set of targetSets) {

@@ -4,7 +4,7 @@ import { UpdateActions } from './actions.js'
 import { UpdateFeedbacks } from './feedbacks.js'
 import { UpdatePresets } from './presets.js'
 import { UpdateVariableDefinitions } from './variables.js'
-import { PulseClient, variablesFromState, cueChoices, showItems } from './pulse.js'
+import { PulseClient, variablesFromState, cueChoices, showItems, beatPhase, BEAT_FLASH } from './pulse.js'
 
 export { UpgradeScripts }
 
@@ -30,6 +30,33 @@ export default class PulseInstance extends InstanceBase {
 		this.client = null
 		/** The timer and prop names last defined, to see when they change. */
 		this.itemsKey = ''
+		/** Whether the beat clock is in the lit part of a beat. */
+		this.onBeat = false
+		this.beatTimer = null
+	}
+
+	/**
+	 * Runs while the engine reports a beat clock: 50 times a second it
+	 * works out whether this is the start of a beat, from the engine's BPM
+	 * and anchor, and asks Companion to recheck the beat feedback only
+	 * when that changes — eight times a second at 120 BPM.
+	 */
+	tickBeat() {
+		const lit = (beatPhase(this.state?.tempo) ?? 1) < BEAT_FLASH
+		if (lit === this.onBeat) return
+		this.onBeat = lit
+		this.checkFeedbacks('on_beat')
+	}
+
+	updateBeatTimer() {
+		const wanted = beatPhase(this.state?.tempo) !== null
+		if (wanted && !this.beatTimer) {
+			this.beatTimer = setInterval(() => this.tickBeat(), 20)
+		} else if (!wanted && this.beatTimer) {
+			clearInterval(this.beatTimer)
+			this.beatTimer = null
+			this.tickBeat()
+		}
 	}
 
 	async init(config, _isFirstInit, secrets) {
@@ -41,6 +68,8 @@ export default class PulseInstance extends InstanceBase {
 	}
 
 	async destroy() {
+		clearInterval(this.beatTimer)
+		this.beatTimer = null
 		this.client?.close()
 		this.client = null
 	}
@@ -133,7 +162,15 @@ export default class PulseInstance extends InstanceBase {
 		)
 		// Timers and props come in every frame; when the set of them changes
 		// (a show loaded or edited), their variables, choices and presets do.
-		const items = JSON.stringify(showItems(state), ['timers', 'props', 'lists', 'targetSets', 'stageScreens', 'name'])
+		const items = JSON.stringify(showItems(state), [
+			'timers',
+			'props',
+			'lists',
+			'targetSets',
+			'stageScreens',
+			'name',
+			'hasTempo',
+		])
 		if (items !== this.itemsKey) {
 			this.itemsKey = items
 			UpdateVariableDefinitions(this)
@@ -159,7 +196,9 @@ export default class PulseInstance extends InstanceBase {
 			'plane_cleared',
 			'plane_hidden',
 			'stage_layout_showing',
+			'following_midi_clock',
 		)
+		this.updateBeatTimer()
 		// The feed carries no cue list, and a show can be edited or swapped
 		// under us. A cue that isn't in the list we know means it changed.
 		if (!state) return

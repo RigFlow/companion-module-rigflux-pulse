@@ -34,7 +34,7 @@ function clearButton(what, label) {
 
 /**
  * @param {import('./main.js').default} self
- * @param {{ timers: { id: string, name: string }[], props: { id: string, name: string }[], lists?: { id: string, name: string }[], targetSets?: { id: string, name: string }[] }} items
+ * @param {{ timers: { id: string, name: string }[], props: { id: string, name: string }[], lists?: { id: string, name: string }[], targetSets?: { id: string, name: string }[], hasTempo?: boolean }} items
  * @param {string[]} stageLayouts
  */
 export function UpdatePresets(self, cues, items = { timers: [], props: [], lists: [] }, stageLayouts = []) {
@@ -267,6 +267,25 @@ export function UpdatePresets(self, cues, items = { timers: [], props: [], lists
 		playlists.get(playlist).push(id)
 	}
 
+	if (items.hasTempo) {
+		presets.tempo_tap = button(
+			'Tap tempo',
+			`TAP\n${v('tempo_bpm')}`,
+			'tempo_tap',
+			{},
+			{
+				feedbacks: [
+					{ feedbackId: 'following_midi_clock', options: {}, style: { bgcolor: GREEN, color: WHITE } },
+					{ feedbackId: 'on_beat', options: {}, style: { bgcolor: AMBER, color: BLACK } },
+				],
+			},
+		)
+		presets.tempo_resync = button('Resync the beat', 'RESYNC', 'tempo_resync', {}, { bgcolor: GREY })
+		presets.tempo_double = button('Double the tempo', 'TEMPO\n×2', 'tempo_double', {}, { bgcolor: GREY })
+		presets.tempo_halve = button('Halve the tempo', 'TEMPO\n÷2', 'tempo_halve', {}, { bgcolor: GREY })
+		presets.tempo_set = button('Set the tempo', 'SET\n120 BPM', 'tempo_set', { bpm: '120' }, { bgcolor: GREY })
+	}
+
 	/** @type {import('@companion-module/base').CompanionPresetSection<import('./main.js').PulseSchema>[]} */
 	const structure = [
 		{
@@ -325,6 +344,24 @@ export function UpdatePresets(self, cues, items = { timers: [], props: [], lists
 				},
 			],
 		},
+		...(items.hasTempo
+			? [
+					{
+						id: 'tempo',
+						name: 'Tempo',
+						definitions: [
+							{
+								id: 'beat_clock',
+								type: /** @type {const} */ ('simple'),
+								name: 'Beat clock',
+								description:
+									'Tap flashes on the beat and shows the tempo; it turns green while the tempo follows MIDI clock. Edit Set to the BPM you want.',
+								presets: ['tempo_tap', 'tempo_resync', 'tempo_double', 'tempo_halve', 'tempo_set'],
+							},
+						],
+					},
+				]
+			: []),
 		...(items.timers.length + items.props.length === 0
 			? []
 			: [

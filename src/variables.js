@@ -31,6 +31,8 @@ export function UpdateVariableDefinitions(self) {
 		is_paused: { name: 'A Pause has frozen something on screen' },
 		live_cue_notes: { name: 'Live cue’s notes' },
 		next_cue_notes: { name: 'Next cue’s notes' },
+		tempo_bpm: { name: 'Tempo of the beat clock (BPM, to 0.1)' },
+		tempo_midi_clock: { name: 'MIDI source the tempo follows (empty when tapped or typed)' },
 	}
 	const { timers, props, lists, targetSets, stageScreens } = showItems(self.state)
 	for (const set of targetSets) {
