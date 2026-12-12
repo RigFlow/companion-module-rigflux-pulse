@@ -246,6 +246,21 @@ export function crosspointPath(cue, input, output, level, seconds = 0) {
 	return time > 0 ? `${path}/${time}` : path
 }
 
+/**
+ * The route that points a control cue (a Start, Stop, Goto…) at another
+ * cue until a reset — what a Target cue does — or null with nothing to
+ * point. `everything` (any case) points it at everything.
+ * @param {unknown} cue
+ * @param {unknown} other
+ * @returns {string | null}
+ */
+export function retargetPath(cue, other) {
+	const number = String(cue ?? '').trim()
+	const to = String(other ?? '').trim()
+	if (!number || !to) return null
+	return `/cues/${segment(number)}/target/${to.toLowerCase() === 'everything' ? 'everything' : segment(to)}`
+}
+
 /** The tempo commands the engine takes at `POST /tempo/{command}`. */
 export const TEMPO_COMMANDS = ['tap', 'resync', 'double', 'halve']
 

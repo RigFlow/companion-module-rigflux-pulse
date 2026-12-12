@@ -22,6 +22,7 @@ import {
 	stageLayoutShowing,
 	tempoPath,
 	crosspointPath,
+	retargetPath,
 	beatPhase,
 	BEAT_FLASH,
 } from '../src/pulse.js'
@@ -610,5 +611,33 @@ test('the crosspoint action sends what it says', async () => {
 	await self.actions.crosspoint.callback({ options: { cue: '4', input: 1, output: 3, level: 'off', seconds: 2 } })
 	await self.actions.crosspoint.callback({ options: { cue: '4', input: 1, output: 3, level: 'nope', seconds: 0 } })
 	assert.deepEqual(sent, ['POST /cues/4/routing/1/3/off/2'])
+	assert.deepEqual(logged, ['warn'])
+})
+
+test('a retarget goes to the cue’s target route, and one with nothing to point goes nowhere', () => {
+	assert.equal(retargetPath('4', '2'), '/cues/4/target/2')
+	assert.equal(retargetPath('4.5', 'Everything'), '/cues/4.5/target/everything')
+	assert.equal(retargetPath('Walk in', 'Song 2'), '/cues/Walk%20in/target/Song%202')
+	assert.equal(retargetPath('', '2'), null)
+	assert.equal(retargetPath('4', '  '), null)
+})
+
+test('the retarget action sends what it says', async () => {
+	const { UpdateActions } = await import('../src/actions.js')
+	const sent = []
+	const logged = []
+	const self = {
+		setActionDefinitions(definitions) {
+			this.actions = definitions
+		},
+		send: async (method, path) => sent.push(`${method} ${path}`),
+		log: (level) => logged.push(level),
+	}
+	UpdateActions(self, [{ id: '4', label: '4 · Back to top' }], showItems({}), [])
+	assert.equal(self.actions.retarget.options[1].choices[0].id, 'everything')
+	await self.actions.retarget.callback({ options: { cue: '4', to: '2' } })
+	await self.actions.retarget.callback({ options: { cue: '4', to: 'everything' } })
+	await self.actions.retarget.callback({ options: { cue: '4', to: '' } })
+	assert.deepEqual(sent, ['POST /cues/4/target/2', 'POST /cues/4/target/everything'])
 	assert.deepEqual(logged, ['warn'])
 })

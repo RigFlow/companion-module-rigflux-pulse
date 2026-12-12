@@ -31,6 +31,7 @@ This module needs Companion 4.3 or later.
 - **Tempo: tap**, **resync the beat**, **double** and **halve**: Pulse's beat clock, which drives beat LFOs and the beat light. Tap on each beat; resync puts the beat where you press, keeping the tempo.
 - **Tempo: set the BPM**: a number from 20 to 999, or a variable.
 - **Audio routing: set a crosspoint**: moves one source channel on one output of the audio matrix, on every layer with a matrix that a cue has playing — cut, or faded over the time you set. The level is in dB (−60 to +12) or `off`. The layer needs its matrix turned on in Pulse. It holds until that cue's layers come down, like a fade cue.
+- **Target: point a cue at another cue**: points a Start, Stop, Goto or other control cue at a different cue until that cue is reset, as a Target cue does in Pulse. Pick **Everything** for a Stop, Pause, Resume, Reset or Devamp. If Pulse can't do it (the cue isn't a control cue, or a Start or Goto is given Everything), the log says why. Needs Pulse with Target cues.
 
 ### Feedbacks
 
