@@ -210,6 +210,42 @@ export function showItems(state) {
 	}
 }
 
+/** How many channels and outputs a Pulse routing matrix has. */
+export const MAX_CHANNELS = 64
+
+/**
+ * The route that moves one crosspoint of a cue's routed layers, or null
+ * for something Pulse wouldn't take. Channels from one; the level in dB
+ * (−60 to +12) or `off`; seconds to fade there, 0 for a cut. Takes
+ * option values as Companion hands them over, whatever their type.
+ * @param {unknown} cue
+ * @param {unknown} input
+ * @param {unknown} output
+ * @param {unknown} level
+ * @param {unknown} [seconds]
+ * @returns {string | null}
+ */
+export function crosspointPath(cue, input, output, level, seconds = 0) {
+	const number = String(cue ?? '').trim()
+	const channel = (value) => {
+		const n = Number(String(value ?? '').trim())
+		return Number.isInteger(n) && n >= 1 && n <= MAX_CHANNELS ? n : null
+	}
+	const i = channel(input)
+	const o = channel(output)
+	const raw = String(level ?? '')
+		.trim()
+		.toLowerCase()
+		.replace(/db$/, '')
+		.trim()
+	const db =
+		raw === 'off' || raw === '-inf' ? 'off' : raw !== '' && Number.isFinite(Number(raw)) ? String(Number(raw)) : null
+	const time = Number(String(seconds ?? '').trim() || 0)
+	if (!number || i === null || o === null || db === null || !Number.isFinite(time) || time < 0) return null
+	const path = `/cues/${segment(number)}/routing/${i}/${o}/${db}`
+	return time > 0 ? `${path}/${time}` : path
+}
+
 /** The tempo commands the engine takes at `POST /tempo/{command}`. */
 export const TEMPO_COMMANDS = ['tap', 'resync', 'double', 'halve']
 

@@ -21,6 +21,7 @@ import {
 	planeState,
 	stageLayoutShowing,
 	tempoPath,
+	crosspointPath,
 	beatPhase,
 	BEAT_FLASH,
 } from '../src/pulse.js'
@@ -579,4 +580,35 @@ test('tempo presets appear only for an engine with a beat clock', async () => {
 	UpdatePresets(self, [], { timers: [], props: [], lists: [], hasTempo: false }, [])
 	assert.equal(self.presets.tempo_tap, undefined)
 	assert.ok(!self.structure.some((section) => section.id === 'tempo'))
+})
+
+test('a crosspoint move goes to the cue’s routing route, and one Pulse wouldn’t take goes nowhere', () => {
+	assert.equal(crosspointPath('4', 1, 3, '-6'), '/cues/4/routing/1/3/-6')
+	assert.equal(crosspointPath('4.5', '2', '2', 'Off', 1.5), '/cues/4.5/routing/2/2/off/1.5')
+	assert.equal(crosspointPath('Walk in', 1, 1, '+3 dB'), '/cues/Walk%20in/routing/1/1/3')
+	assert.equal(crosspointPath('4', 0, 1, '0'), null, 'channels count from one')
+	assert.equal(crosspointPath('4', 1, 65, '0'), null)
+	assert.equal(crosspointPath('4', 1.5, 1, '0'), null)
+	assert.equal(crosspointPath('4', 1, 1, 'loud'), null)
+	assert.equal(crosspointPath('4', 1, 1, ''), null)
+	assert.equal(crosspointPath('', 1, 1, '0'), null)
+	assert.equal(crosspointPath('4', 1, 1, '0', -1), null)
+})
+
+test('the crosspoint action sends what it says', async () => {
+	const { UpdateActions } = await import('../src/actions.js')
+	const sent = []
+	const logged = []
+	const self = {
+		setActionDefinitions(definitions) {
+			this.actions = definitions
+		},
+		send: async (method, path) => sent.push(`${method} ${path}`),
+		log: (level) => logged.push(level),
+	}
+	UpdateActions(self, [{ id: '4', label: '4 · Band' }], showItems({}), [])
+	await self.actions.crosspoint.callback({ options: { cue: '4', input: 1, output: 3, level: 'off', seconds: 2 } })
+	await self.actions.crosspoint.callback({ options: { cue: '4', input: 1, output: 3, level: 'nope', seconds: 0 } })
+	assert.deepEqual(sent, ['POST /cues/4/routing/1/3/off/2'])
+	assert.deepEqual(logged, ['warn'])
 })
