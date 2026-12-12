@@ -5,6 +5,7 @@ import {
 	tempoPath,
 	BPM_RANGE,
 	crosspointPath,
+	retargetPath,
 	MAX_CHANNELS,
 } from './pulse.js'
 
@@ -99,6 +100,35 @@ export function UpdateActions(self, cueChoices, items = { lists: [] }, stageLayo
 				const path = crosspointPath(text(cue), input, output, text(level), seconds)
 				if (!path) {
 					self.log('warn', `“${text(level)}” on ${input} → ${output} isn’t a crosspoint move Pulse takes`)
+					return
+				}
+				await self.send('POST', path)
+			},
+		},
+		retarget: {
+			name: 'Target: point a cue at another cue',
+			description:
+				'Points a Start, Stop, Goto or other control cue at a different cue until a reset — what a Target cue does in Pulse. Reset that cue to put it back.',
+			options: [
+				{
+					...cueField(cueChoices),
+					label: 'Control cue',
+					tooltip: 'The Start, Stop, Goto… to change. Pick it, or type its number',
+				},
+				{
+					type: 'dropdown',
+					id: 'to',
+					label: 'Now acts on',
+					choices: [{ id: 'everything', label: 'Everything' }, ...cueChoices],
+					default: cueChoices[0]?.id ?? 'everything',
+					allowCustom: true,
+					tooltip: 'A cue, or Everything for a Stop, Pause, Resume, Reset or Devamp',
+				},
+			],
+			callback: async (action) => {
+				const path = retargetPath(text(action.options.cue), text(action.options.to))
+				if (!path) {
+					self.log('warn', 'Pick the control cue to change and the cue it should act on')
 					return
 				}
 				await self.send('POST', path)
