@@ -28,6 +28,8 @@ This module needs Companion 4.3 or later.
 - **Clear**: everything (the panic button), or just slide, media, audio, props or the announcement. Layer clears hold until the next cue, as the clear buttons in Pulse do.
 - **Clear a target set's background or foreground**: one plane of one target set — the side wall's slide, say — until a cue puts something on it again. The main screen is left alone, and props stay.
 - **Stage layout: switch**: puts a stage screen on another stage layout live, as ProPresenter's Screens menu does. Name the stage screen, or leave it empty to switch every stage screen. Pick the layout from the show's, or type its name.
+- **Tempo: tap**, **resync the beat**, **double** and **halve**: Pulse's beat clock, which drives beat LFOs and the beat light. Tap on each beat; resync puts the beat where you press, keeping the tempo.
+- **Tempo: set the BPM**: a number from 20 to 999, or a variable.
 
 ### Feedbacks
 
@@ -43,6 +45,8 @@ This module needs Companion 4.3 or later.
 - **Live video is ending**: when the live cue's video has that many seconds or fewer left.
 - **Target set plane has something on it**, **is cleared**, and **is partly hidden**: for one target set's foreground (slides) or background (media). Partly hidden means another set's solid cue covers some of its slices, so Pulse has cleared those.
 - **Stage screen is showing a layout**: for one stage screen, or any.
+- **On the beat**: flashes for the first quarter of each beat of Pulse's beat clock. Companion works the beat out on its own clock from the tempo Pulse sends, so the computer running Companion and the engine need their clocks set automatically (they are by default) for the flash to land on the beat.
+- **Tempo follows MIDI clock**: while Pulse's tempo comes from a desk or DAW, so a tap only lasts until its next beat.
 
 ### Variables
 
@@ -57,6 +61,7 @@ This module needs Companion 4.3 or later.
 - One pair per list that runs on its own: `list_<name>_cue` and `list_<name>_cue_name`.
 - One pair per target set: `set_<name>_fg_cue` and `set_<name>_bg_cue`, the cue on its foreground and background.
 - One per stage screen: `stage_<screen>_layout`, the layout it's showing.
+- `tempo_bpm`: the beat clock's tempo, to 0.1. `tempo_midi_clock`: the MIDI source it follows, empty when it's tapped or typed.
 
 Timer, prop, target set and stage screen variables follow the loaded show. Names are lower-cased with spaces and punctuation turned into `_`.
 
@@ -65,6 +70,8 @@ Timer, prop, target set and stage screen variables follow the loaded show. Names
 A **Show state** page that mirrors the show with no setup: on screen (amber while paused, or on a standby), up next (amber before a Stop), GO, pause/resume, time left, and media problems — plus a GO and a display for each list that runs on its own. Then GO and Back; live cue, next cue, time-left and elapsed displays; a red **CLEAR ALL** panic button and clears that light while they hold; a display for every timer (red once a countdown runs out) and a toggle for every prop; and a button for every cue in the loaded show, red while it's live and green while it's next. The cue buttons follow the show: load another show and they change with it.
 
 **Target sets and stage**: a slide (foreground) and media (background) clear for every target set — green while there's something to clear, amber once it's cleared — and a button per stage layout that switches every stage screen to it, green while a stage screen shows it. These follow the show too.
+
+**Tempo**: a Tap button that flashes on the beat and shows the tempo (green while it follows MIDI clock), plus resync, double, halve and a set-the-tempo button to edit. They appear for an engine with a beat clock (Pulse with show format 61 or later).
 
 ### Stage view in a browser
 

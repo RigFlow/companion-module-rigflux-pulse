@@ -307,5 +307,24 @@ export function UpdateFeedbacks(self, cueChoices, items = { timers: [], props: [
 				return !!media && media.duration > 0 && media.remaining <= Number(feedback.options.seconds)
 			},
 		},
+		on_beat: {
+			name: 'On the beat',
+			description:
+				'Flashes on each beat of Pulse’s beat clock, for the first quarter of the beat — on a Tap button, so you can see you’re in time.',
+			type: 'boolean',
+			defaultStyle: { bgcolor: AMBER, color: BLACK },
+			options: [],
+			// The module's beat ticker works this out and asks for a check
+			// as it changes; see PulseInstance.tickBeat.
+			callback: () => self.onBeat === true,
+		},
+		following_midi_clock: {
+			name: 'Tempo follows MIDI clock',
+			description: 'On while Pulse’s tempo comes from MIDI clock, so tapping only lasts until its next beat.',
+			type: 'boolean',
+			defaultStyle: { bgcolor: GREEN, color: WHITE },
+			options: [],
+			callback: () => !!self.state?.tempo?.midiClock,
+		},
 	})
 }

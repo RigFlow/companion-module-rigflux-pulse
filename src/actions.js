@@ -1,4 +1,4 @@
-import { segment, planeClearPath, stageLayoutPath } from './pulse.js'
+import { segment, planeClearPath, stageLayoutPath, tempoPath, BPM_RANGE } from './pulse.js'
 
 /**
  * A text field for a named item in the show (timer, prop, look, text layer).
@@ -306,6 +306,54 @@ export function UpdateActions(self, cueChoices, items = { lists: [] }, stageLayo
 			name: 'Announcement: end',
 			options: [],
 			callback: () => self.send('DELETE', '/announcement'),
+		},
+		tempo_tap: {
+			name: 'Tempo: tap',
+			description:
+				'Tap on each beat to set the beat clock’s tempo. One tap puts the beat there; two or more set the tempo.',
+			options: [],
+			callback: () => self.send('POST', tempoPath('tap')),
+		},
+		tempo_resync: {
+			name: 'Tempo: resync the beat',
+			description: 'Puts the beat here, keeping the tempo.',
+			options: [],
+			callback: () => self.send('POST', tempoPath('resync')),
+		},
+		tempo_double: {
+			name: 'Tempo: double',
+			options: [],
+			callback: () => self.send('POST', tempoPath('double')),
+		},
+		tempo_halve: {
+			name: 'Tempo: halve',
+			options: [],
+			callback: () => self.send('POST', tempoPath('halve')),
+		},
+		tempo_set: {
+			name: 'Tempo: set the BPM',
+			description: `Sets the beat clock’s tempo, keeping the beat where it is. ${BPM_RANGE.min}–${BPM_RANGE.max} BPM.`,
+			options: [
+				{
+					type: 'textinput',
+					id: 'bpm',
+					label: 'BPM',
+					default: '120',
+					useVariables: true,
+					tooltip: `A number from ${BPM_RANGE.min} to ${BPM_RANGE.max}, or a variable`,
+				},
+			],
+			callback: async (action) => {
+				const path = tempoPath('bpm', text(action.options.bpm))
+				if (!path) {
+					self.log(
+						'warn',
+						`“${text(action.options.bpm)}” isn’t a tempo Pulse takes (${BPM_RANGE.min}–${BPM_RANGE.max} BPM)`,
+					)
+					return
+				}
+				await self.send('POST', path)
+			},
 		},
 	})
 }

@@ -20,6 +20,9 @@ import {
 	stageLayoutPath,
 	planeState,
 	stageLayoutShowing,
+	tempoPath,
+	beatPhase,
+	BEAT_FLASH,
 } from '../src/pulse.js'
 
 const TOKEN = 'a'.repeat(64)
@@ -251,6 +254,8 @@ test('variables fill from a state snapshot, with blanks when idle', () => {
 		is_paused: false,
 		live_cue_notes: '',
 		next_cue_notes: '',
+		tempo_bpm: '',
+		tempo_midi_clock: '',
 	})
 })
 
@@ -329,6 +334,7 @@ test('an older engine without the new fields still gives every variable', () => 
 		lists: [],
 		targetSets: [],
 		stageScreens: [],
+		hasTempo: false,
 	})
 	assert.equal(values.is_paused, false)
 	assert.equal(values.live_cue_notes, '')
@@ -473,4 +479,104 @@ test('the plane and stage layout feedbacks follow the state', async () => {
 		self.feedbacks.stage_layout_showing.options[0].choices.map((c) => c.id),
 		['', 'Wedge L', 'Wedge R'],
 	)
+})
+
+test('tempo commands go to the engine’s tempo routes, and a BPM it wouldn’t take goes nowhere', () => {
+	assert.equal(tempoPath('tap'), '/tempo/tap')
+	assert.equal(tempoPath('halve'), '/tempo/halve')
+	assert.equal(tempoPath('bpm', '128'), '/tempo/bpm/128')
+	assert.equal(tempoPath('bpm', ' 93.47 '), '/tempo/bpm/93.5')
+	assert.equal(tempoPath('bpm', '12'), null)
+	assert.equal(tempoPath('bpm', '1200'), null)
+	assert.equal(tempoPath('bpm', 'fast'), null)
+	assert.equal(tempoPath('bpm', ''), null)
+	assert.equal(tempoPath('explode'), null)
+})
+
+test('the beat is worked out from the engine’s tempo and anchor', () => {
+	const tempo = { bpm: 120, beatAt: 1_000_000, midiClock: '' }
+	assert.equal(beatPhase(tempo, 1_000_000), 0)
+	assert.equal(beatPhase(tempo, 1_000_125), 0.25)
+	assert.equal(beatPhase(tempo, 1_000_500 * 1 + 0), 0, 'the next beat, half a second on')
+	assert.equal(beatPhase(tempo, 999_875), 0.75, 'beats fall before the anchor too')
+	assert.equal(beatPhase(undefined, 1), null, 'an older engine has no beat clock')
+	assert.equal(beatPhase({ bpm: 120, beatAt: 0 }, 1), null)
+	assert.ok(BEAT_FLASH > 0 && BEAT_FLASH < 1)
+})
+
+test('the tempo becomes variables, and an older engine leaves them blank', () => {
+	const values = variablesFromState({ tempo: { bpm: 127.96, beatAt: 1, midiClock: 'Desk MIDI' } })
+	assert.equal(values.tempo_bpm, '128.0')
+	assert.equal(values.tempo_midi_clock, 'Desk MIDI')
+	const old = variablesFromState({})
+	assert.equal(old.tempo_bpm, '')
+	assert.equal(old.tempo_midi_clock, '')
+	assert.equal(showItems({ tempo: { bpm: 120, beatAt: 1 } }).hasTempo, true)
+	assert.equal(showItems({}).hasTempo, false)
+})
+
+test('the tempo actions send what they say, and a bad BPM sends nothing', async () => {
+	const { UpdateActions } = await import('../src/actions.js')
+	const sent = []
+	const logged = []
+	const self = {
+		setActionDefinitions(definitions) {
+			this.actions = definitions
+		},
+		send: async (method, path) => sent.push(`${method} ${path}`),
+		log: (level, message) => logged.push(level),
+	}
+	UpdateActions(self, [], showItems({}), [])
+	for (const id of ['tempo_tap', 'tempo_resync', 'tempo_double', 'tempo_halve']) {
+		await self.actions[id].callback({ options: {} })
+	}
+	await self.actions.tempo_set.callback({ options: { bpm: '96' } })
+	await self.actions.tempo_set.callback({ options: { bpm: 'ninety' } })
+	assert.deepEqual(sent, [
+		'POST /tempo/tap',
+		'POST /tempo/resync',
+		'POST /tempo/double',
+		'POST /tempo/halve',
+		'POST /tempo/bpm/96',
+	])
+	assert.deepEqual(logged, ['warn'])
+})
+
+test('the beat feedbacks follow the ticker and the state', async () => {
+	const { UpdateFeedbacks } = await import('../src/feedbacks.js')
+	const self = {
+		state: { tempo: { bpm: 120, beatAt: 1, midiClock: 'Desk MIDI' } },
+		onBeat: true,
+		setFeedbackDefinitions(definitions) {
+			this.feedbacks = definitions
+		},
+	}
+	UpdateFeedbacks(self, [], { timers: [], props: [] }, [])
+	assert.equal(self.feedbacks.on_beat.callback({ options: {} }), true)
+	assert.equal(self.feedbacks.following_midi_clock.callback({ options: {} }), true)
+	self.onBeat = false
+	self.state.tempo.midiClock = ''
+	assert.equal(self.feedbacks.on_beat.callback({ options: {} }), false)
+	assert.equal(self.feedbacks.following_midi_clock.callback({ options: {} }), false)
+})
+
+test('tempo presets appear only for an engine with a beat clock', async () => {
+	const { UpdatePresets } = await import('../src/presets.js')
+	const self = {
+		label: 'pulse',
+		setPresetDefinitions(structure, presets) {
+			this.structure = structure
+			this.presets = presets
+		},
+	}
+	UpdatePresets(self, [], { timers: [], props: [], lists: [], hasTempo: true }, [])
+	assert.equal(self.presets.tempo_tap.style.text, 'TAP\n$(pulse:tempo_bpm)')
+	assert.deepEqual(
+		self.presets.tempo_tap.feedbacks.map((f) => f.feedbackId),
+		['following_midi_clock', 'on_beat'],
+	)
+	assert.ok(self.structure.some((section) => section.id === 'tempo'))
+	UpdatePresets(self, [], { timers: [], props: [], lists: [], hasTempo: false }, [])
+	assert.equal(self.presets.tempo_tap, undefined)
+	assert.ok(!self.structure.some((section) => section.id === 'tempo'))
 })
